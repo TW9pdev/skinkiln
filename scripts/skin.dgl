@@ -1,0 +1,26 @@
+# Photo -> Sking sheet (unfolded skin + previews), without a text encoder:
+# Sking uses an empty prompt, whose encoding is stored in models/empty-prompt.npy.
+# This file is embedded in the exe; the app replaces the values of seed and steps.
+var {
+    seed = 42
+    steps = 3
+}
+
+fn main(photo) {
+    pixels = image::to_f32(image::decode(photo), channels = 3)
+    base_model = load_dit("models/flux-2-klein-base-4b-Q4_K_M.gguf", family = "flux2_klein")
+    model = apply_loras(base_model, [load_lora("models/sking_v73.safetensors")], weights = [1.0])
+    vae = load_vae("models/flux2-vae.safetensors", family = "flux2_klein")
+
+    encode_rng = make_rng("cuda", seed = seed)
+    reference = vae_to_dit_latents(vae, vae_encode(vae, pixels, rng = encode_rng))
+    base = tensor::zeros(latent_shape(vae, width = 768, height = 768))
+
+    condition = {crossattn = tensor::load("models/empty-prompt.npy")}
+    predict = predictor(model, condition, ref_latents = [reference], ref_index_mode = "increase")
+    sigmas = make_sigmas(predict, latent = base, steps = steps, scheduler = "flux2")
+    rng = make_rng("cuda", seed = seed)
+    start = add_noise(predict, base, tensor::randn_like(base, rng = rng), sigma = sigmas[0])
+    latent = sample(start, sigmas, predict = predict, method = "euler", rng = rng)
+    return image::encode(vae_decode(vae, dit_to_vae_latents(vae, latent)), format = "png")
+}

@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skinkiln</title>
+<link rel="icon" href="data:,">
+<style>
+  /* A kiln: a photo goes in, three squares heat up (the model's three steps), a skin comes out. */
+  :root { --brick: #4a0d18; --wall: #6b1a26; --clay: #ffe9dc; --glow: #ff7f36; --ash: #2b060d; --hot: #ffd23f; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--brick); color: var(--clay); font: 400 16px/1.45 Bahnschrift, "Segoe UI", system-ui, sans-serif;
+    display: grid; place-items: center; padding: 24px;
+  }
+  main { width: min(920px, 100%); }
+  h1 { font-size: 30px; line-height: 1.15; font-weight: 700; margin: 0 0 20px; }
+  .kiln { display: grid; grid-template-columns: 1fr 64px 1fr; gap: 22px; align-items: center; }
+  .slot { position: relative; height: min(460px, 60vh); min-height: 260px; background: var(--wall); overflow: hidden; border-radius: 6px; }
+  #drop { display: grid; place-items: center; text-align: center; cursor: pointer; }
+  #drop:hover, #drop.over { background: #7f2431; }
+  #drop:focus-within { outline: 3px solid var(--hot); outline-offset: 3px; }
+  #drop input { position: absolute; inset: 0; opacity: 0; cursor: pointer; font-size: 0; }
+  #drop img { width: 100%; height: 100%; object-fit: contain; display: block; }
+  #hint { padding: 20px; }
+  #hint strong { display: block; font-size: 21px; margin-bottom: 6px; }
+  [hidden] { display: none !important; }
+
+  .steps { display: grid; justify-items: center; gap: 14px; }
+  .steps i { width: 40px; height: 40px; background: var(--ash); transition: background .5s; }
+  .steps i.now { animation: heat .9s ease-in-out infinite alternate; }
+  .steps i.done { background: var(--glow); }
+  @keyframes heat { from { background: #7a2418; } to { background: var(--glow); } }
+  @media (prefers-reduced-motion: reduce) { .steps i.now { animation: none; background: #b5472a; } }
+
+  #stage { perspective: 900px; touch-action: none; }
+  #stage.full { cursor: grab; } #stage.full:active { cursor: grabbing; }
+  #model { position: absolute; left: 50%; top: 50%; transform-style: preserve-3d; }
+  #model div { position: absolute; transform-style: preserve-3d; }
+  #model canvas { position: absolute; image-rendering: pixelated; }
+  #empty { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 20px; }
+
+  footer { display: flex; gap: 12px; align-items: center; margin-top: 20px; min-height: 48px; }
+  #message { flex: 1; margin: 0; }
+  #message.error { color: var(--hot); }
+  button, .button {
+    font: inherit; font-weight: 600; color: var(--clay); background: var(--wall); padding: 12px 20px; border: 0; border-radius: 6px;
+    text-decoration: none; cursor: pointer; white-space: nowrap;
+  }
+  .primary { background: var(--glow); color: var(--ash); }
+  button:hover:not(:disabled), .button:hover { filter: brightness(1.12); }
+  button:disabled { opacity: .45; cursor: default; }
+  button:focus-visible, .button:focus-visible { outline: 3px solid var(--hot); outline-offset: 2px; }
+  #legal { margin: 18px 0 0; font-size: 13px; color: #e0b3a6; }
+
+  @media (max-width: 700px) {
+    body { padding: 14px; place-items: start center; }
+    .kiln { grid-template-columns: 1fr; gap: 14px; }
+    .slot { height: 300px; }
+    .steps { grid-auto-flow: column; justify-content: center; }
+    footer { flex-wrap: wrap; } #message { flex-basis: 100%; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>Turn a photo into a skin</h1>
+  <div class="kiln">
+    <label class="slot" id="drop">
+      <span id="hint"><strong>Drop a photo here</strong>or click to choose one.<br>Full body works best.</span>
+      <img id="photo" alt="Your photo" hidden>
+      <input type="file" id="file" accept="image/*" aria-label="Choose a photo">
+    </label>
+    <div class="steps" id="steps" aria-hidden="true"><i></i><i></i><i></i></div>
+    <div class="slot" id="stage" role="img" aria-label="3D preview of the skin">
+      <div id="empty">Your skin will appear here.</div>
+      <div id="model"></div>
+    </div>
+  </div>
+  <footer>
+    <p id="message" role="status">Your photo never leaves this PC.</p>
+    <button id="cancel" hidden>Cancel</button>
+    <a class="button" id="save" download="skin.png" hidden>Download PNG</a>
+    <button id="make" class="primary" disabled>Make the skin</button>
+  </footer>
+  <p id="legal">For Minecraft: Java and Bedrock. Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.</p>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+let photo = null, running = false, started = 0, skinUrl = null;
+
+function say(text, error = false) {
+  $('message').textContent = text;
+  $('message').classList.toggle('error', error);
+}
+
+/* ---------- photo ---------- */
+async function pick(file) {
+  if (!file || running) return;
+  // The model may have left the graphics card: load it again without waiting for the click.
+  fetch('/api/warm', { method: 'POST' }).catch(() => {});
+  let bitmap;
+  try { bitmap = await createImageBitmap(file); }
+  catch { return say('This image does not open. Try a JPEG, PNG or WebP.', true); }
+  // The model takes at most 768 × 768 pixels, with sides that are multiples of 16.
+  const k = Math.min(1, Math.sqrt(768 * 768 / (bitmap.width * bitmap.height)));
+  const side = n => Math.max(16, Math.floor(n * k / 16) * 16);
+  const canvas = document.createElement('canvas');
+  canvas.width = side(bitmap.width); canvas.height = side(bitmap.height);
+  if (canvas.width * canvas.height > 768 * 768 || Math.max(canvas.width, canvas.height) > 2048)
+    return say('This photo is too long and narrow. Crop it first.', true);
+  const g = canvas.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, canvas.width, canvas.height);
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  photo = await new Promise(done => canvas.toBlob(done, 'image/png'));
+  $('photo').src = canvas.toDataURL('image/jpeg', .9);
+  $('photo').hidden = false; $('hint').hidden = true;
+  clearSkin();
+  $('make').disabled = false; $('make').textContent = 'Make the skin';
+  say('Photo ready.');
+}
+$('file').onchange = e => { pick(e.target.files[0]); e.target.value = ''; };
+addEventListener('dragover', e => { e.preventDefault(); $('drop').classList.add('over'); });
+addEventListener('dragleave', e => { if (!e.relatedTarget) $('drop').classList.remove('over'); });
+addEventListener('drop', e => { e.preventDefault(); $('drop').classList.remove('over'); pick(e.dataTransfer.files[0]); });
+addEventListener('paste', e => pick([...e.clipboardData.files][0]));
+
+/* ---------- making the skin ---------- */
+function setRunning(on) {
+  running = on;
+  $('cancel').hidden = !on; $('make').hidden = on; $('file').disabled = on;
+  if (on) $('save').hidden = true;
+}
+// done: finished steps; the next square glows while the model works on it.
+const progress = done => [...$('steps').children].forEach((square, i) => {
+  square.className = i < done ? 'done' : running && i === done ? 'now' : '';
+});
+
+$('make').onclick = async () => {
+  clearSkin(); setRunning(true); started = performance.now(); progress(0);
+  say('Loading the model…');
+  try {
+    const seed = Math.floor(Math.random() * 2 ** 31);
+    const answer = await fetch(`/api/generate?seed=${seed}`, { method: 'POST', body: photo });
+    if (!answer.ok) throw new Error((await answer.json()).error);
+    follow();
+  } catch (e) { setRunning(false); say(e.message || 'The app stopped answering. Restart it.', true); }
+};
+$('cancel').onclick = () => { $('cancel').disabled = true; fetch('/api/cancel', { method: 'POST' }); };
+
+async function follow() {
+  let s;
+  try { s = await (await fetch('/api/status')).json(); }
+  catch { setRunning(false); return say('The app stopped answering. Restart it.', true); }
+  if (s.running) {
+    if (s.step === 0) {
+      if (performance.now() - started > 12000) say('First run: your graphics card is getting ready. This takes about a minute.');
+    }
+    else {
+      progress(s.step);
+      say(s.step >= s.steps ? 'Finishing…' : 'Making the skin…');
+    }
+    return setTimeout(follow, 150);
+  }
+  setRunning(false); $('cancel').disabled = false; $('make').textContent = 'Try again';
+  if (s.error) { progress(0); return say(s.error, true); }
+  if (!s.ready) { progress(0); return say('Cancelled.'); }
+  progress(3);
+  await showSkin();
+  say(`Ready in ${Math.round((performance.now() - started) / 1000)} s. When you import it, choose the Classic (wide arms) model.`);
+}
+
+/* ---------- 3D preview ---------- */
+// [u, v of the base], [overlay], [width, height, depth], [centre x, y]
+const PARTS = [
+  [[0, 0], [32, 0], [8, 8, 8], [0, 4], 1],
+  [[16, 16], [16, 32], [8, 12, 4], [0, 14], .5],
+  [[40, 16], [40, 32], [4, 12, 4], [-6, 14], .5],
+  [[32, 48], [48, 48], [4, 12, 4], [6, 14], .5],
+  [[0, 16], [0, 32], [4, 12, 4], [-2, 26], .5],
+  [[16, 48], [0, 48], [4, 12, 4], [2, 26], .5],
+];
+let image = null, yaw = -28, pitch = -12, dragging = null;
+
+function build() {
+  const model = $('model'), unit = $('stage').clientHeight / 41;
+  model.replaceChildren();
+  if (!image) return;
+  for (const [base, overlay, [w, h, d], [cx, cy], grow] of PARTS) {
+    for (const [[u, v], extra] of [[base, 0], [overlay, grow]]) {
+      const box = document.createElement('div');
+      box.style.transform = `translate3d(${cx * unit}px, ${(cy - 16) * unit}px, 0)`;
+      const W = w + extra, H = h + extra, D = d + extra;
+      const face = (sx, sy, sw, sh, fw, fh, transform) => {
+        const c = document.createElement('canvas');
+        c.width = sw; c.height = sh;
+        c.getContext('2d').drawImage(image, sx, sy, sw, sh, 0, 0, sw, sh);
+        c.style.cssText = `width:${fw * unit}px;height:${fh * unit}px;left:${-fw * unit / 2}px;top:${-fh * unit / 2}px`;
+        c.style.transform = transform;
+        box.append(c);
+      };
+      const z = n => `translateZ(${n / 2 * unit}px)`;
+      face(u + d, v + d, w, h, W, H, z(D));
+      face(u + 2 * d + w, v + d, w, h, W, H, `rotateY(180deg) ${z(D)}`);
+      face(u + d + w, v + d, d, h, D, H, `rotateY(90deg) ${z(W)}`);
+      face(u, v + d, d, h, D, H, `rotateY(-90deg) ${z(W)}`);
+      face(u + d, v, w, d, W, D, `rotateX(90deg) ${z(H)}`);
+      face(u + d + w, v, w, d, W, D, `rotateX(-90deg) ${z(H)} scaleY(-1)`);
+      model.append(box);
+    }
+  }
+}
+async function showSkin() {
+  const blob = await (await fetch('/api/skin.png')).blob();
+  image = await createImageBitmap(blob);
+  if (skinUrl) URL.revokeObjectURL(skinUrl);
+  skinUrl = URL.createObjectURL(blob);
+  $('save').href = skinUrl; $('save').hidden = false;
+  $('empty').hidden = true; $('stage').classList.add('full');
+  build();
+}
+function clearSkin() {
+  image = null; build(); progress(0);
+  $('save').hidden = true; $('empty').hidden = false; $('stage').classList.remove('full');
+}
+$('stage').onpointerdown = e => { if (image) { dragging = [e.clientX, e.clientY]; $('stage').setPointerCapture(e.pointerId); } };
+$('stage').onpointermove = e => {
+  if (!dragging) return;
+  yaw += (e.clientX - dragging[0]) * .6;
+  pitch = Math.max(-80, Math.min(80, pitch - (e.clientY - dragging[1]) * .5));
+  dragging = [e.clientX, e.clientY];
+};
+$('stage').onpointerup = $('stage').onpointercancel = () => { dragging = null; };
+addEventListener('resize', build);
+
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+let last = 0;
+requestAnimationFrame(function frame(t) {
+  if (image && !dragging && !still.matches) yaw += Math.min(t - last, 100) * .018;
+  last = t;
+  $('model').style.transform = `rotateX(${pitch}deg) rotateY(${yaw}deg)`;
+  requestAnimationFrame(frame);
+});
+
+/* ---------- start ---------- */
+fetch('/api/status').then(r => r.json()).then(async s => {
+  if (s.missing.length) return say('Missing files next to the app: ' + s.missing.join(', ') + '. Run setup.ps1.', true);
+  if (s.running) { setRunning(true); started = performance.now(); follow(); }
+});
+</script>
+</body>
+</html>

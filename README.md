@@ -1,0 +1,63 @@
+# Skinkiln
+
+Skinkiln turns a photo into a 64×64 skin for Minecraft, on your own PC. You drop a photo, wait about 7 seconds, look at the skin in 3D and save the PNG. There is no account, and the photo is never uploaded or written to disk.
+
+![The Skinkiln window: a drawn character on the left, the finished skin on the right](docs/screenshot.png)
+
+**NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.**
+
+## What you need
+
+- Windows 10 or 11, 64-bit, with WebView2 (already part of Windows 11)
+- A graphics card with Vulkan and about 5 GB of free video memory. Only an RTX 4060 8 GB has been tested.
+- 3 GB of disk space
+- [Rust](https://rustup.rs) to build the app
+
+## Install
+
+```powershell
+git clone https://github.com/TW9pdev/skinkiln
+cd skinkiln
+powershell -ExecutionPolicy Bypass -File setup.ps1
+cargo build --release
+copy target\release\skinkiln.exe .
+.\skinkiln.exe
+```
+
+`setup.ps1` downloads the engine and the models (2.8 GB) from their authors and checks every file. The app looks for `engine/` and `models/` next to the exe.
+
+The first skin can take about a minute while the graphics driver prepares itself. When you import the PNG, choose the Classic (wide arms) model.
+
+## Limits
+
+- Clothes that are not in the photo are invented. A full-body picture gives the best result.
+- A few stray grey pixels can remain, mostly on sleeves. "Try again" makes another version.
+- iPhone HEIC photos may have to be converted to JPEG first.
+- Only use photos you have the right to use, and ask people before turning them into a skin.
+
+## How it works
+
+The app is a small Rust window around a local page. It starts `sd-server` from [stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp), which runs FLUX.2 [klein] base 4B with the [Sking](https://huggingface.co/EntropyDrop/Sking) v73 LoRA. The model draws a 768×768 sheet with the unfolded skin in one corner, and `src/skin.rs` reads the 64×64 texels from it.
+
+Three things make it fast:
+
+- Three sampling steps. On the pictures tested, going up to ten changed the skin less than using another seed.
+- The model stays on the graphics card between skins (about 3 GB). It is unloaded after 2 minutes without use.
+- Sking always uses an empty prompt, so its encoding is stored in `models/empty-prompt.npy` and the 2.5 GB text encoder is not needed.
+
+`skinkiln.exe --serve 8099` runs the app without a window, at http://127.0.0.1:8099. `cargo test` runs the tests.
+
+## Licence and credits
+
+Skinkiln is under the [GNU AGPL-3.0](LICENSE). The skin extraction is derived from EntropyDrop's AGPL-3.0 code, and the Sking model it uses has the same licence. If you share a modified version, or let people use one over a network, you must offer its source code under the same licence.
+
+| Part | Author | Licence |
+|---|---|---|
+| Sking v73 LoRA and extraction method | [EntropyDrop](https://github.com/EntropyDrop) | AGPL-3.0 |
+| FLUX.2 [klein] base 4B and VAE | [Black Forest Labs](https://huggingface.co/black-forest-labs/FLUX.2-klein-base-4B) | Apache-2.0 |
+| stable-diffusion.cpp | [leejet](https://github.com/leejet/stable-diffusion.cpp) | MIT |
+| Encoding of the empty prompt | made with [Qwen3-4B](https://huggingface.co/Qwen/Qwen3-4B) | Apache-2.0 |
+
+Details are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+Minecraft is a trademark of Microsoft. No Minecraft code, texture, font, sound or logo is included in this repository. FLUX is a trademark of Black Forest Labs, which has no link with this project.

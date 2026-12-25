@@ -1,0 +1,5 @@
+/target
+/engine
+/models/*
+!/models/empty-prompt.npy
+/*.exe

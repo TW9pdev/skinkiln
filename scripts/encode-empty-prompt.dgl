@@ -1,0 +1,9 @@
+# How models/empty-prompt.npy was made. Only needed to rebuild that file.
+# Requires sd-cli.exe from the engine archive and Qwen3-4B-Q4_K_M.gguf (Apache-2.0) in models/:
+#   engine\sd-cli.exe -M dgl --script scripts\encode-empty-prompt.dgl
+fn main() {
+    text = load_text_encoder("models/Qwen3-4B-Q4_K_M.gguf", family = "flux2_klein", params_backend = "cpu")
+    condition = encode_prompt(text, "", width = 768, height = 768)
+    saved = tensor::save("models/empty-prompt.npy", condition.crossattn)
+    return {output_path = saved, crossattn = condition.crossattn}
+}
