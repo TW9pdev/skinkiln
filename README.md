@@ -14,7 +14,7 @@ These are real results from the app. For the samurai and the dog, the best of th
 
 **NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.**
 
-Skinkiln is published by [TW9pdev](https://github.com/TW9pdev), who is responsible for it; Mojang and Microsoft are not. To report a problem, [open an issue](https://github.com/TW9pdev/skinkiln/issues).
+Skinkiln is published by [TW9pdev](https://github.com/TW9pdev), who is responsible for it; Mojang and Microsoft are not. Contact: [skinkiln.hypertext461@passmail.net](mailto:skinkiln.hypertext461@passmail.net). For bugs, you can also [open an issue](https://github.com/TW9pdev/skinkiln/issues).
 
 ## What you need
 
