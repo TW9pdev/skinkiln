@@ -6,6 +6,8 @@ Skinkiln turns a photo into a 64×64 skin for Minecraft, on your own PC. You dro
 
 **NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.**
 
+Skinkiln is published by [TW9pdev](https://github.com/TW9pdev), who is responsible for it; Mojang and Microsoft are not. To report a problem, [open an issue](https://github.com/TW9pdev/skinkiln/issues).
+
 ## What you need
 
 - Windows 10 or 11, 64-bit, with WebView2 (already part of Windows 11)

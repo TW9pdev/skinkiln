@@ -13,7 +13,7 @@
 | File | Source | Licence |
 |---|---|---|
 | `flux-2-klein-base-4b-Q4_K_M.gguf` | [Black Forest Labs](https://huggingface.co/black-forest-labs/FLUX.2-klein-base-4B), quantized by [unsloth](https://huggingface.co/unsloth/FLUX.2-klein-base-4B-GGUF) | Apache-2.0 |
-| `flux2-vae.safetensors` | Black Forest Labs, repackaged by [Comfy-Org](https://huggingface.co/Comfy-Org/vae-text-encorder-for-flux-klein-4b) | Apache-2.0 |
+| `flux2-vae.safetensors` | Black Forest Labs, repackaged by [Comfy-Org](https://huggingface.co/Comfy-Org/Flux-2-Klein-4B) | Apache-2.0 |
 | `sking_v73.safetensors` | [EntropyDrop/Sking](https://huggingface.co/EntropyDrop/Sking) | AGPL-3.0 |
 | `engine/` | [stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp), commit 0a45f1e | MIT |
 

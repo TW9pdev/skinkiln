@@ -6,7 +6,7 @@ $files = @(
     @{ Path = 'models/flux-2-klein-base-4b-Q4_K_M.gguf'; Hash = '5e3893a005ec1b0515ba6c23f6a93bec37ddf7fd2dfcf101fef4e19bc53c3a1c'
        Url = "$hf/unsloth/FLUX.2-klein-base-4B-GGUF/resolve/2ea5cccd7d42769c39a848d55a6ebe5987b97354/flux-2-klein-base-4b-Q4_K_M.gguf" }
     @{ Path = 'models/flux2-vae.safetensors'; Hash = '868fe7b343cc8f3a19dbcfcafbc3d5f888802be3f89bd81b65b3621a066ce8f3'
-       Url = "$hf/Comfy-Org/vae-text-encorder-for-flux-klein-4b/resolve/5b3abca5c0dc1ecd4eaf3340868d09063fc1c965/split_files/vae/flux2-vae.safetensors" }
+       Url = "$hf/Comfy-Org/Flux-2-Klein-4B/resolve/5b3abca5c0dc1ecd4eaf3340868d09063fc1c965/split_files/vae/flux2-vae.safetensors" }
     @{ Path = 'models/sking_v73.safetensors'; Hash = '6691a0f12852d56164c44c72fa58c12dd2114731429372db723f7709128869f7'
        Url = "$hf/EntropyDrop/Sking/resolve/76d7a6e0755681305b4d79233abbc38efb1aa489/sking_v73_flux_4b_000027000.safetensors" }
     @{ Path = 'engine.zip'; Hash = 'c5243240d92027d2b59e835e8e863d83bfad5494b2ba551707189767ef56b8f8'; Skip = 'engine/sd-server.exe'
