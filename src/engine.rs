@@ -51,11 +51,10 @@ impl From<String> for Failure {
 }
 
 impl Engine {
-    /// Finds the app folder: the one holding the exe, or a parent (cargo run).
+    /// Finds the app folder.
     pub fn locate() -> Result<Self, String> {
         let exe = std::env::current_exe().map_err(|e| e.to_string())?;
-        let folders: Vec<&Path> = exe.ancestors().skip(1).collect();
-        let root = folders.iter().find(|p| p.join(REQUIRED[0]).is_file()).or(folders.first()).ok_or("app folder not found")?;
+        let root = app_folder(&exe).ok_or("app folder not found")?;
         Ok(Self { root: root.to_path_buf(), job: Arc::default(), server: Arc::default(), warm: Arc::default() })
     }
 
@@ -88,7 +87,7 @@ impl Engine {
             return Err(format!("Missing files: {}. Run setup.ps1 first.", missing.join(", ")));
         }
         let image = skin::read_png(&photo).map_err(|e| format!("Unreadable photo: {e}"))?;
-        if image.width % 16 != 0 || image.height % 16 != 0 || image.width * image.height > 768 * 768 {
+        if image.width % 16 != 0 || image.height % 16 != 0 {
             return Err("Invalid photo size".into());
         }
         {
@@ -183,6 +182,16 @@ impl Engine {
     }
 }
 
+/// The folder of the exe, or the project folder for an exe in target/<profile> (cargo run).
+/// Never any other parent: someone else could have put their own engine there.
+fn app_folder(exe: &Path) -> Option<&Path> {
+    let folder = exe.parent()?;
+    match folder.parent() {
+        Some(target) if target.ends_with("target") && !folder.join(REQUIRED[0]).is_file() => target.parent(),
+        _ => Some(folder),
+    }
+}
+
 fn source(seed: u32, steps: u32, low_memory: bool) -> String {
     let script = SCRIPT.replacen("seed = 42", &format!("seed = {seed}"), 1).replacen("steps = 3", &format!("steps = {steps}"), 1);
     if low_memory {
@@ -207,6 +216,13 @@ mod tests {
         assert!(script.contains("    seed = 7\n") && script.contains("    steps = 5\n"));
         assert!(!script.contains("params_backend"));
         assert_eq!(source(7, 5, true).matches("params_backend = \"cpu\"").count(), 2);
+    }
+
+    #[test]
+    fn engine_is_not_searched_in_other_parents() {
+        let folder = |exe| app_folder(Path::new(exe)).unwrap();
+        assert_eq!(folder("C:/apps/skinkiln/skinkiln.exe"), Path::new("C:/apps/skinkiln"));
+        assert_eq!(folder("C:/code/skinkiln/target/release/skinkiln.exe"), Path::new("C:/code/skinkiln"));
     }
 
     #[test]

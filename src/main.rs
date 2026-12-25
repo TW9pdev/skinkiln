@@ -11,6 +11,9 @@ use tiny_http::{Header, Method, Request, Response, Server};
 
 const PAGE: &str = include_str!("../ui/index.html");
 const LOGO: &[u8] = include_bytes!("../assets/logo.png");
+/// The page only talks to the app, and no other site can show it in a frame.
+const POLICY: &str = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; \
+    img-src 'self' data: blob:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 const MAX_BODY: u64 = 8 * 1024 * 1024;
 
 fn main() {
@@ -91,7 +94,13 @@ fn header<'a>(request: &'a Request, name: &'static str) -> Option<&'a str> {
 
 fn reply(request: Request, status: u16, mime: &str, body: Vec<u8>) {
     let mut response = Response::from_data(body).with_status_code(status);
-    for (name, value) in [("Content-Type", mime), ("Cache-Control", "no-store")] {
+    for (name, value) in [
+        ("Content-Type", mime),
+        ("Cache-Control", "no-store"),
+        ("Content-Security-Policy", POLICY),
+        ("X-Content-Type-Options", "nosniff"),
+        ("Cross-Origin-Resource-Policy", "same-origin"),
+    ] {
         response.add_header(Header::from_bytes(name, value).unwrap());
     }
     let _ = request.respond(response);
@@ -105,7 +114,9 @@ fn handle(mut request: Request, port: u16, engine: &Engine) {
     // Another site open in the browser must not be able to drive the app.
     let host = format!("127.0.0.1:{port}");
     let origin = format!("http://{host}");
-    if header(&request, "Host") != Some(&host) || header(&request, "Origin").is_some_and(|o| o != origin) {
+    let other_site = header(&request, "Origin").is_some_and(|o| o != origin)
+        || header(&request, "Sec-Fetch-Site").is_some_and(|s| s != "same-origin" && s != "none");
+    if header(&request, "Host") != Some(&host) || other_site {
         return reply(request, 403, "text/plain", b"forbidden".to_vec());
     }
     let url = request.url().to_string();

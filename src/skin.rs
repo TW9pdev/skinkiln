@@ -10,6 +10,8 @@
 use std::io::Cursor;
 
 pub const SIZE: usize = 64;
+/// Largest image the app handles: a photo ready for the model, or a sheet.
+const MAX_PIXELS: u64 = 768 * 768;
 const CELL: usize = 6;
 
 pub type Rgba = [u8; 4];
@@ -140,6 +142,11 @@ fn close_overlay_edges(skin: &mut Skin, part: &Part) {
 pub fn read_png(bytes: &[u8]) -> Result<Image, String> {
     let mut decoder = png::Decoder::new(Cursor::new(bytes));
     decoder.set_transformations(png::Transformations::normalize_to_color8() | png::Transformations::ALPHA);
+    // Checked before reserving memory: a tiny file can claim a huge size.
+    let (width, height) = decoder.read_header_info().map_err(|e| e.to_string())?.size();
+    if width as u64 * height as u64 > MAX_PIXELS {
+        return Err(format!("image too large: {width}x{height}"));
+    }
     let mut reader = decoder.read_info().map_err(|e| e.to_string())?;
     let mut data = vec![0; reader.output_buffer_size().ok_or("image too large")?];
     let info = reader.next_frame(&mut data).map_err(|e| e.to_string())?;
@@ -232,6 +239,14 @@ mod tests {
         assert_eq!(skin[14 * SIZE + 43], [130, 130, 130, 255], "beard kept");
         assert_eq!(skin[40 * SIZE + 45][3], 0, "stray grey removed");
         assert_eq!(skin[12 * SIZE + 44], [140, 140, 138, 255], "real grey kept");
+    }
+
+    #[test]
+    fn huge_png_is_refused() {
+        let mut file = Vec::new();
+        // The header is enough: no pixel follows.
+        drop(png::Encoder::new(&mut file, 300_000, 300_000).write_header().unwrap());
+        assert!(read_png(&file).err().unwrap().contains("too large"));
     }
 
     #[test]
