@@ -2,7 +2,9 @@
 
 Skinkiln turns a photo into a 64×64 skin for Minecraft, on your own PC. You drop a photo, wait about 7 seconds, look at the skin in 3D and save the PNG. There is no account, and the photo is never uploaded or written to disk.
 
-![The Skinkiln window: a drawn character on the left, the finished skin on the right](docs/screenshot.png)
+![The Skinkiln window: Manet's painting The Fifer on the left, the finished skin on the right](docs/screenshot.png)
+
+*Example picture: Édouard Manet, The Fifer, 1866, public domain.*
 
 **NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.**
 

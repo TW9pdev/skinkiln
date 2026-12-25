@@ -8,6 +8,8 @@
 
 `models/empty-prompt.npy` is the output of [Qwen3-4B](https://huggingface.co/Qwen/Qwen3-4B) (Alibaba Cloud, Apache-2.0) for an empty prompt. It holds no Qwen weights. `scripts/encode-empty-prompt.dgl` shows how it was made.
 
+`docs/screenshot.png` shows *The Fifer* by Édouard Manet (1866), in the public domain. Reproduction from [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Manet,_Edouard_-_Young_Flautist,_or_The_Fifer,_1866_(2).jpg).
+
 ## Downloaded by `setup.ps1`, not included here
 
 | File | Source | Licence |
