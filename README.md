@@ -1,3 +1,5 @@
+<img src="assets/logo.png" width="128" alt="Skinkiln logo: a torn photo with a blocky skin behind it">
+
 # Skinkiln
 
 Skinkiln turns a photo into a 64×64 skin for Minecraft, on your own PC. You drop a photo, wait about 7 seconds, look at the skin in 3D and save the PNG. There is no account, and the photo is never uploaded or written to disk.

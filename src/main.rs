@@ -10,6 +10,7 @@ use std::io::Read;
 use tiny_http::{Header, Method, Request, Response, Server};
 
 const PAGE: &str = include_str!("../ui/index.html");
+const LOGO: &[u8] = include_bytes!("../assets/logo.png");
 const MAX_BODY: u64 = 8 * 1024 * 1024;
 
 fn main() {
@@ -52,11 +53,13 @@ fn listen(port: u16) -> Result<(Server, u16), String> {
 }
 
 fn window(port: u16) -> Result<(), String> {
-    use tao::{dpi::LogicalSize, event::{Event, WindowEvent}, event_loop::{ControlFlow, EventLoop}, window::WindowBuilder};
+    use tao::{dpi::LogicalSize, event::{Event, WindowEvent}, event_loop::{ControlFlow, EventLoop}, platform::windows::IconExtWindows, window::{Icon, WindowBuilder}};
 
     let events = EventLoop::new();
     let window = WindowBuilder::new()
         .with_title("Skinkiln")
+        // Resource 1 is the icon embedded by build.rs.
+        .with_window_icon(Icon::from_resource(1, None).ok())
         .with_inner_size(LogicalSize::new(980.0, 720.0))
         .with_min_inner_size(LogicalSize::new(380.0, 560.0))
         .build(&events)
@@ -112,6 +115,7 @@ fn handle(mut request: Request, port: u16, engine: &Engine) {
     };
     match (request.method().clone(), path) {
         (Method::Get, "/") => reply(request, 200, "text/html; charset=utf-8", PAGE.into()),
+        (Method::Get, "/logo.png") => reply(request, 200, "image/png", LOGO.into()),
         (Method::Get, "/api/status") => {
             let missing = engine.missing();
             let status = {
