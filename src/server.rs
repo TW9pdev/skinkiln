@@ -28,7 +28,7 @@ impl Server {
     pub fn spawn(root: &Path, exe: &str) -> Result<Self, String> {
         let port = TcpListener::bind(("127.0.0.1", 0)).and_then(|l| l.local_addr()).map_err(|e| e.to_string())?.port();
         // Random key: only this app can drive the engine.
-        let key: String = (0..4).map(|_| format!("{:016x}", random())).collect();
+        let key = random_key()?;
         let child = Command::new(root.join(exe))
             .current_dir(root)
             .args(["--listen-ip", "127.0.0.1", "--listen-port", &port.to_string(), "--api-key", &key])
@@ -63,9 +63,14 @@ impl Drop for Server {
     }
 }
 
-fn random() -> u64 {
-    use std::hash::{BuildHasher, Hasher};
-    std::collections::hash_map::RandomState::new().build_hasher().finish()
+/// 256 bits from the random generator of Windows, in hexadecimal.
+fn random_key() -> Result<String, String> {
+    let mut bytes = [0u8; 32];
+    let ok = unsafe { windows_sys::Win32::Security::Cryptography::ProcessPrng(bytes.as_mut_ptr(), bytes.len()) };
+    if ok == 0 {
+        return Err("Windows gave no random key".into());
+    }
+    Ok(bytes.iter().map(|b| format!("{b:02x}")).collect())
 }
 
 /// Windows stops the engine with the app, even if the app crashes.
@@ -116,6 +121,13 @@ fn parse(answer: &[u8]) -> Result<Value, String> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn keys() {
+        let (a, b) = (super::random_key().unwrap(), super::random_key().unwrap());
+        assert!(a.len() == 64 && a.bytes().all(|c| c.is_ascii_hexdigit()));
+        assert_ne!(a, b);
+    }
+
     #[test]
     fn answers() {
         assert_eq!(super::parse(b"HTTP/1.1 200 OK\r\nA: b\r\n\r\n{\"a\":1}").unwrap()["a"], 1);
