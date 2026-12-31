@@ -4,7 +4,7 @@
 //! A transparent texel is drawn there as a small white square on a plain ground.
 //!
 //! Derived from EntropyDrop/entropydrop_gpu_worker (AGPL-3.0), rewritten in Rust
-//! and modified in December 2026: faded transparency markers are also removed.
+//! and modified in December 2026: faded and half-drawn transparency markers are also removed.
 //! https://github.com/EntropyDrop/entropydrop_gpu_worker
 
 use std::io::Cursor;
@@ -82,6 +82,51 @@ fn is_faded_marker(color: Rgba, under: Rgba, background: Rgba) -> bool {
     gap(color, background) <= 30 && gap(color, under) > 40
 }
 
+/// Marker drawn halfway, next to hair for instance: the centre is lighter than the corners.
+fn is_half_marker(sheet: &Image, tx: usize, ty: usize) -> bool {
+    let light = |(x, y): (usize, usize)| {
+        let p = sheet.pixels[(ty * CELL + y) * sheet.width + tx * CELL + x];
+        0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32
+    };
+    let centre = [(2, 2), (3, 2), (2, 3), (3, 3)].map(light).iter().sum::<f32>() / 4.0;
+    let mut corners = [(1, 1), (4, 1), (1, 4), (4, 4)].map(light);
+    corners.sort_by(f32::total_cmp);
+    centre - (corners[1] + corners[2]) / 2.0 > 30.0
+}
+
+/// Cell half covered by the sheet's ground: its colour lies between the base and the ground.
+/// Real greys can look the same, so only the cells that stand alone are dropped.
+fn is_blend(color: Rgba, under: Rgba, background: Rgba) -> bool {
+    let to = |c: Rgba| [0, 1, 2].map(|i| c[i] as f32 - under[i] as f32);
+    let (whole, part) = (to(background), to(color));
+    let dot = |a: [f32; 3], b: [f32; 3]| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    let share = dot(part, whole) / dot(whole, whole).max(1.0);
+    let off = (0..3).map(|i| (share * whole[i] - part[i]).abs()).fold(0.0, f32::max);
+    whole.iter().any(|v| v.abs() > 40.0) && (0.3..=1.3).contains(&share) && off <= 22.0
+}
+
+/// Removes the cells that fewer than two neighbours of the same colour support.
+fn drop_lone_cells(skin: &mut Skin, cells: &[(usize, usize)], in_part: &[bool]) {
+    let lone: Vec<usize> = cells
+        .iter()
+        .filter(|&&(x, y)| {
+            let color = skin[y * SIZE + x];
+            let same = |x: usize, y: usize| {
+                x < SIZE && y < SIZE && in_part[y * SIZE + x] && {
+                    let c = skin[y * SIZE + x];
+                    c[3] != 0 && (0..3).all(|i| c[i].abs_diff(color[i]) <= 22)
+                }
+            };
+            let around = [(x + 1, y), (x.wrapping_sub(1), y), (x, y + 1), (x, y.wrapping_sub(1))];
+            around.iter().filter(|&&(x, y)| same(x, y)).count() < 2
+        })
+        .map(|&(x, y)| y * SIZE + x)
+        .collect();
+    for i in lone {
+        skin[i] = [0; 4];
+    }
+}
+
 /// Mean of the central 4x4 pixels: avoids edges blended with the neighbours.
 fn cell_color(sheet: &Image, tx: usize, ty: usize) -> Rgba {
     let mut sum = [0u32; 3];
@@ -104,17 +149,23 @@ pub fn extract(sheet: &Image) -> Result<Skin, String> {
     let mut skin = vec![[0u8; 4]; SIZE * SIZE];
     for part in &PARTS {
         visit(part.base, part.dims, |(x, y), _| skin[y * SIZE + x] = cell_color(sheet, x, y));
+        let (mut blends, mut in_part) = (Vec::new(), vec![false; SIZE * SIZE]);
         visit(part.overlay, part.dims, |(x, y), _| {
+            in_part[y * SIZE + x] = true;
             let color = cell_color(sheet, x, y);
             let (bx, by) = (x + part.base.0 - part.overlay.0, y + part.base.1 - part.overlay.1);
             let under = skin[by * SIZE + bx];
             // On the face, grey over skin is a beard or glasses.
             let on_face = (40..48).contains(&x) && (8..16).contains(&y);
-            let faded = !on_face && is_faded_marker(color, under, background);
+            let faded = !on_face && (is_faded_marker(color, under, background) || is_half_marker(sheet, x, y));
             if !is_transparent_marker(sheet, x, y, background) && !faded {
                 skin[y * SIZE + x] = color;
+                if !on_face && is_blend(color, under, background) {
+                    blends.push((x, y));
+                }
             }
         });
+        drop_lone_cells(&mut skin, &blends, &in_part);
         close_overlay_edges(&mut skin, part);
     }
     Ok(skin)
@@ -239,6 +290,27 @@ mod tests {
         assert_eq!(skin[14 * SIZE + 43], [130, 130, 130, 255], "beard kept");
         assert_eq!(skin[40 * SIZE + 45][3], 0, "stray grey removed");
         assert_eq!(skin[12 * SIZE + 44], [140, 140, 138, 255], "real grey kept");
+    }
+
+    #[test]
+    fn half_drawn_cells_are_dropped_and_grey_areas_kept() {
+        let mut sheet = blank_sheet();
+        // dark hair under the back of the hat
+        for (tx, ty) in (24..32).flat_map(|x| (8..16).map(move |y| (x, y))) {
+            fill(&mut sheet, tx, ty, 0..6, [40, 34, 32, 255]);
+        }
+        // a marker that is only half white, then a cell half covered by the ground
+        fill(&mut sheet, 57, 10, 0..6, [70, 66, 64, 255]);
+        fill(&mut sheet, 57, 10, 2..4, [150, 150, 150, 255]);
+        fill(&mut sheet, 60, 10, 0..6, [84, 80, 79, 255]);
+        // a real grey patch, 2 x 2
+        for (tx, ty) in [(58, 13), (59, 13), (58, 14), (59, 14)] {
+            fill(&mut sheet, tx, ty, 0..6, [84, 80, 79, 255]);
+        }
+        let skin = extract(&sheet).unwrap();
+        assert_eq!(skin[10 * SIZE + 57][3], 0, "half marker");
+        assert_eq!(skin[10 * SIZE + 60][3], 0, "lone blend");
+        assert_eq!(skin[13 * SIZE + 58], [84, 80, 79, 255], "grey patch kept");
     }
 
     #[test]

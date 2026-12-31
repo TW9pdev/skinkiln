@@ -11,3 +11,4 @@ jobs:
           persist-credentials: false
       - run: cargo test --release --locked
       - run: cargo build --release --locked
+      - run: node tests/page.mjs

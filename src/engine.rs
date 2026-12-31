@@ -58,6 +58,12 @@ impl Engine {
         Ok(Self { root: root.to_path_buf(), job: Arc::default(), server: Arc::default(), warm: Arc::default() })
     }
 
+    /// An engine with no files: requests can be tested, no skin can be made.
+    #[cfg(test)]
+    pub fn empty() -> Self {
+        Self { root: "no-such-folder".into(), job: Arc::default(), server: Arc::default(), warm: Arc::default() }
+    }
+
     pub fn missing(&self) -> Vec<&'static str> {
         REQUIRED.into_iter().filter(|f| !self.root.join(f).is_file()).collect()
     }

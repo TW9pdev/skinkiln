@@ -2,7 +2,7 @@
 
 # Skinkiln
 
-Skinkiln turns a photo into a 64×64 skin for Minecraft, on your own PC. You drop a photo, wait 7 to 10 seconds (on an RTX 4060), look at the skin in 3D and save the PNG. There is no account, and the photo is never uploaded or written to disk.
+Skinkiln turns a photo into a 64×64 skin for Minecraft, on your own PC. You drop a photo, wait 7 to 10 seconds (on an RTX 4060), look at the skin in 3D, try again if you like, compare your last four skins and save the best one as a PNG. There is no account, and the photo is never uploaded or written to disk.
 
 ![The Skinkiln window: an 1870s photo of an actor in samurai armor on the left, the finished skin on the right](docs/samurai.png)
 
@@ -10,7 +10,7 @@ Skinkiln turns a photo into a 64×64 skin for Minecraft, on your own PC. You dro
 |---|---|
 | ![Manet's painting The Fifer and its skin in the Skinkiln window](docs/fifer.png) | ![A golden retriever and its skin in the Skinkiln window](docs/dog.png) |
 
-These are real results from the app. For the samurai and the dog, the best of three tries is shown. Pictures: Suzuki Shin'ichi I, 1870s, The Met (CC0); Édouard Manet, 1866 (public domain); Apurv013 (CC0).
+These are real results from the app. The samurai window shows four tries; for the dog, the best of three is shown. Pictures: Suzuki Shin'ichi I, 1870s, The Met (CC0); Édouard Manet, 1866 (public domain); Apurv013 (CC0).
 
 **NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.**
 
@@ -41,7 +41,7 @@ The first skin can take about a minute while the graphics driver prepares itself
 ## Limits
 
 - Clothes that are not in the photo are invented. A full-body picture gives the best result.
-- A few stray grey pixels can remain, mostly on sleeves. "Try again" makes another version.
+- A few stray grey pixels can remain. "Try again" makes another version, and your last four skins stay next to the preview until you close the app.
 - iPhone HEIC photos may have to be converted to JPEG first.
 - Only use photos you have the right to use, and ask people before turning them into a skin.
 
@@ -55,7 +55,7 @@ Three things make it fast:
 - The model stays on the graphics card between skins (about 3 GB). It is unloaded after 2 minutes without use.
 - Sking always uses an empty prompt, so its encoding is stored in `models/empty-prompt.npy` and the 2.5 GB text encoder is not needed.
 
-`skinkiln.exe --serve 8099` runs the app without a window, at http://127.0.0.1:8099. `cargo test` runs the tests.
+`skinkiln.exe --serve 8099` runs the app without a window, at http://127.0.0.1:8099. `cargo test` tests the app, and `node tests/page.mjs` tests its page in Edge, without a graphics card.
 
 ## Licence and credits
 

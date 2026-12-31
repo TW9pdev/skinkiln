@@ -46,7 +46,17 @@ fn run() -> Result<(), String> {
     let (server, port) = listen(0)?;
     let worker = engine.clone();
     std::thread::spawn(move || serve(server, port, worker));
-    window(port)
+    window(port).inspect_err(|e| show_error(e))
+}
+
+/// The app has no console: without this box, a double-click would do nothing at all.
+fn show_error(error: &str) {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{MessageBoxW, MB_ICONERROR, MB_OK};
+    let wide = |s: &str| s.encode_utf16().chain([0]).collect::<Vec<u16>>();
+    let (text, title) = (wide(error), wide("Skinkiln"));
+    // On its own thread: closing the failed window leaves a quit message here, which would close the box at once.
+    let show = move || unsafe { MessageBoxW(std::ptr::null_mut(), text.as_ptr(), title.as_ptr(), MB_OK | MB_ICONERROR) };
+    let _ = std::thread::spawn(show).join();
 }
 
 fn listen(port: u16) -> Result<(Server, u16), String> {
@@ -72,7 +82,9 @@ fn window(port: u16) -> Result<(), String> {
     let webview = wry::WebViewBuilder::new_with_web_context(&mut context)
         .with_url(format!("http://127.0.0.1:{port}/"))
         .build(&window)
-        .map_err(|e| e.to_string())?;
+        .map_err(|e| format!("Skinkiln could not open its window. It needs Microsoft Edge WebView2.\n\n\
+            Install it from https://developer.microsoft.com/microsoft-edge/webview2/ (Evergreen Bootstrapper), then start Skinkiln again.\n\n\
+            Details: {e}"))?;
     events.run(move |event, _, flow| {
         let _keep = (&webview, &window);
         *flow = ControlFlow::Wait;
@@ -167,5 +179,55 @@ fn handle(mut request: Request, port: u16, engine: &Engine) {
             reply_json(request, 200, json!({ "ok": true }))
         }
         _ => reply(request, 404, "text/plain", b"not found".to_vec()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Write;
+
+    /// Sends a raw request to a real server and returns the whole answer.
+    fn ask(line: &str, host: Option<&str>, headers: &str, body: &[u8]) -> String {
+        let (server, port) = listen(0).unwrap();
+        std::thread::spawn(move || serve(server, port, Engine::empty()));
+        let own = format!("127.0.0.1:{port}");
+        let host = host.unwrap_or(&own);
+        let headers = headers.replace("OWN", &own);
+        let mut stream = std::net::TcpStream::connect(("127.0.0.1", port)).unwrap();
+        let head = format!("{line} HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n{headers}Content-Length: {}\r\n\r\n", body.len());
+        stream.write_all(head.as_bytes()).unwrap();
+        stream.write_all(body).unwrap();
+        let mut answer = Vec::new();
+        stream.read_to_end(&mut answer).unwrap();
+        String::from_utf8_lossy(&answer).into_owned()
+    }
+
+    fn status(answer: &str) -> &str {
+        answer.split(' ').nth(1).unwrap()
+    }
+
+    #[test]
+    fn the_app_page_is_served_with_its_policy() {
+        let answer = ask("GET /", None, "Sec-Fetch-Site: none\r\n", b"");
+        assert_eq!(status(&answer), "200");
+        assert!(answer.contains("frame-ancestors 'none'") && answer.contains("nosniff"));
+        assert_eq!(status(&ask("GET /api/status", None, "Origin: http://OWN\r\nSec-Fetch-Site: same-origin\r\n", b"")), "200");
+        assert_eq!(status(&ask("GET /../Cargo.toml", None, "", b"")), "404");
+    }
+
+    #[test]
+    fn other_sites_are_refused() {
+        assert_eq!(status(&ask("GET /", Some("evil.test"), "", b"")), "403");
+        for headers in ["Origin: http://evil.test\r\n", "Origin: null\r\n", "Sec-Fetch-Site: cross-site\r\n", "Sec-Fetch-Site: same-site\r\n"] {
+            assert_eq!(status(&ask("POST /api/cancel", None, headers, b"")), "403", "{headers}");
+        }
+    }
+
+    #[test]
+    fn bad_photos_are_refused() {
+        assert_eq!(status(&ask("POST /api/generate", None, "", &vec![0; MAX_BODY as usize + 1])), "413");
+        let answer = ask("POST /api/generate", None, "", b"not a photo");
+        assert!(status(&answer) == "400" && answer.contains("Run setup.ps1"), "{answer}");
     }
 }
