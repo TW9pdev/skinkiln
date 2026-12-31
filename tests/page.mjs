@@ -74,7 +74,11 @@ try {
   const test = async (name, run) => {
     try { await run(); console.log('ok  ', name); } catch (e) { failed++; console.log('FAIL', name, '\n', e.message); }
   };
-  await send('Runtime.enable'); await size(980, 720); await wait(500);
+  await send('Runtime.enable'); await size(980, 720);
+  // A slow machine can still be loading the page.
+  const loaded = () => js(`document.readyState === 'complete' && typeof pick === 'function'`);
+  for (let i = 0; i < 100 && !await loaded(); i++) await wait(100);
+  await wait(500);
 
   await test('photo sizes', async () => {
     assert.equal(await pick(20, 20), undefined); assert.match(await message(), /too small/);
