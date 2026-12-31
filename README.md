@@ -16,32 +16,30 @@ These are real results from the app. The samurai window shows four tries; for th
 
 Skinkiln is published by [TW9pdev](https://github.com/TW9pdev), who is responsible for it; Mojang and Microsoft are not. Contact: [skinkiln.hypertext461@passmail.net](mailto:skinkiln.hypertext461@passmail.net). For bugs, you can also [open an issue](https://github.com/TW9pdev/skinkiln/issues).
 
-## What you need
-
-- Windows 10 or 11, 64-bit, with WebView2 (already part of Windows 11)
-- A graphics card with Vulkan and about 5 GB of free video memory. Only an RTX 4060 8 GB has been tested.
-- 3 GB of disk space
-- [Rust](https://rustup.rs) to build the app
-
 ## Install
 
-```powershell
-git clone https://github.com/TW9pdev/skinkiln
-cd skinkiln
-powershell -ExecutionPolicy Bypass -File setup.ps1
-cargo build --release
-copy target\release\skinkiln.exe .
-.\skinkiln.exe
-```
+You need Windows 10 or 11 (64-bit), 3 GB of disk space, and a graphics card with Vulkan and about 5 GB of free video memory. Only an RTX 4060 8 GB has been tested.
 
-`setup.ps1` downloads the engine and the models (2.8 GB) from their authors and checks every file. The app looks for `engine/` and `models/` next to the exe.
+Windows also needs two free parts from Microsoft, which most PCs already have: [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/) and the [Visual C++ runtime](https://aka.ms/vs/17/release/vc_redist.x64.exe). Skinkiln tells you if one is missing.
 
-The first skin can take about a minute while the graphics driver prepares itself. When you import the PNG, choose the Classic (wide arms) model.
+1. Download the zip from the [latest release](https://github.com/TW9pdev/skinkiln/releases/latest) and extract all of it.
+2. Double-click `setup.cmd`, once. It downloads the engine and the models (2.8 GB) from their authors and checks every file.
+3. Open `skinkiln.exe`.
+
+The app is not signed, so Windows may show a warning the first time. If you prefer, [build it yourself](#build-from-source). To remove Skinkiln, delete its folder, and `skinkiln-webview` in your `%TEMP%` folder.
+
+The first skin can take about a minute while the graphics driver prepares itself.
+
+## Put the skin in the game
+
+- **Java Edition:** in the Minecraft Launcher, open Skins, then New skin. Choose the Classic (wide arms) model and pick your PNG.
+- **Bedrock Edition on Windows or mobile:** in the Dressing Room, open the Classic Skins tab, then Owned and Import. Pick your PNG and choose the model with normal (wide) arms.
 
 ## Limits
 
 - Clothes that are not in the photo are invented. A full-body picture gives the best result.
 - A few stray grey pixels can remain. "Try again" makes another version, and your last four skins stay next to the preview until you close the app.
+- If a game is using the graphics card, a skin can take a minute instead of a few seconds.
 - iPhone HEIC photos may have to be converted to JPEG first.
 - Only use photos you have the right to use, and ask people before turning them into a skin.
 
@@ -55,7 +53,20 @@ Three things make it fast:
 - The model stays on the graphics card between skins (about 3 GB). It is unloaded after 2 minutes without use.
 - Sking always uses an empty prompt, so its encoding is stored in `models/empty-prompt.npy` and the 2.5 GB text encoder is not needed.
 
-`skinkiln.exe --serve 8099` runs the app without a window, at http://127.0.0.1:8099. `cargo test` tests the app, and `node tests/page.mjs` tests its page in Edge, without a graphics card.
+## Build from source
+
+You need [Git](https://git-scm.com), [Rust](https://rustup.rs) and the C++ build tools of Visual Studio, which the Rust installer offers to add.
+
+```powershell
+git clone https://github.com/TW9pdev/skinkiln
+cd skinkiln
+.\setup.cmd
+cargo build --release
+copy target\release\skinkiln.exe .
+.\skinkiln.exe
+```
+
+`skinkiln.exe --serve 8099` runs the app without a window, at http://127.0.0.1:8099. `cargo test` tests the app, and `node tests/page.mjs` tests its page in Edge, without a graphics card. `node scripts/package.mjs` makes the zip.
 
 ## Licence and credits
 

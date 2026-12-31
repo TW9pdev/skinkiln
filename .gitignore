@@ -1,4 +1,5 @@
 /target
+/dist
 /engine
 /models/*
 !/models/empty-prompt.npy

@@ -1,0 +1,28 @@
+# Pushing a tag such as v0.1.0 builds the zip and publishes it.
+name: release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - run: cargo test --release --locked
+      - run: cargo build --release --locked
+      - run: node tests/page.mjs
+      - run: node scripts/package.mjs
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $zip = "dist/skinkiln-$($env:GITHUB_REF_NAME.TrimStart('v'))-windows-x64.zip"
+          if (-not (Test-Path $zip)) { throw "The tag does not match the version in Cargo.toml" }
+          $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
+          "`nSHA-256 of the zip: ``$hash``" | Add-Content docs/release-notes.md
+          gh release create $env:GITHUB_REF_NAME $zip --title "Skinkiln $($env:GITHUB_REF_NAME.TrimStart('v'))" --notes-file docs/release-notes.md --verify-tag
+          if ($LASTEXITCODE -ne 0) { exit 1 }

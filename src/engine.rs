@@ -90,7 +90,7 @@ impl Engine {
     pub fn start(&self, photo: Vec<u8>, seed: u32, steps: u32) -> Result<(), String> {
         let missing = self.missing();
         if !missing.is_empty() {
-            return Err(format!("Missing files: {}. Run setup.ps1 first.", missing.join(", ")));
+            return Err(format!("Missing files: {}. Run setup.cmd first.", missing.join(", ")));
         }
         let image = skin::read_png(&photo).map_err(|e| format!("Unreadable photo: {e}"))?;
         if image.width % 16 != 0 || image.height % 16 != 0 {
@@ -126,14 +126,23 @@ impl Engine {
         };
         let sheet = match self.request(&source(seed, steps, false), photo, follow) {
             // Graphics card busy (a game is open): slower, but needs 2.5 GB less.
-            Err(Failure::Memory) => self.request(&source(seed, steps, true), photo, follow),
+            // The engine sometimes crashes in that case instead of saying so.
+            Err(e) if matches!(e, Failure::Memory) || self.crashed() => self.request(&source(seed, steps, true), photo, follow),
             other => other,
         };
         let sheet = sheet.map_err(|e| match e {
+            _ if self.crashed() => "The engine crashed. Close any open games, then try again.".into(),
             Failure::Memory => "Not enough graphics memory. Close any open games, then try again.".into(),
             Failure::Other(e) => e,
         })?;
         skin::write_png(&skin::extract(&skin::read_png(&sheet)?)?)
+    }
+
+    /// True if the engine died by itself, not if it was stopped by a cancel.
+    fn crashed(&self) -> bool {
+        // The connection can break just before Windows reports the end of the process.
+        std::thread::sleep(Duration::from_millis(300));
+        self.server.lock().unwrap().as_mut().is_some_and(|s| !s.alive())
     }
 
     fn address(&self) -> Result<Address, String> {

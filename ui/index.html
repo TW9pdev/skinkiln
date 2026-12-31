@@ -295,7 +295,7 @@ requestAnimationFrame(function frame(t) {
 
 /* ---------- start ---------- */
 fetch('/api/status').then(r => r.json()).then(async s => {
-  if (s.missing.length) return say('Missing files next to the app: ' + s.missing.join(', ') + '. Run setup.ps1.', true);
+  if (s.missing.length) return say('Missing files next to the app: ' + s.missing.join(', ') + '. Run setup.cmd.', true);
   if (s.running) { setRunning(true); started = performance.now(); follow(); }
 });
 </script>

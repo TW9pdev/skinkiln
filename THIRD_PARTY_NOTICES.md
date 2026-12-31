@@ -27,7 +27,7 @@ The engine archive also contains ggml (MIT), BoringSSL (Apache-2.0), libwebp and
 
 ## Rust crates in the Windows build
 
-If you distribute a compiled `skinkiln.exe`, include the licence texts of these crates with it.
+Their licence texts are in the `licenses` folder of the released zip, with those of the Rust standard library and of the Microsoft Edge WebView2 loader (BSD-3-Clause). If you distribute your own `skinkiln.exe`, include them too: `node scripts/package.mjs` collects them.
 
 | Crate | Version | Licence |
 |---|---|---|

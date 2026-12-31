@@ -1,6 +1,13 @@
 # Downloads the engine and the models (about 2.8 GB) from their authors, and checks each file.
-param([string]$Root = $PSScriptRoot)
+param([string]$Root = $PSScriptRoot, [string]$System = [Environment]::SystemDirectory)
 $ErrorActionPreference = 'Stop'
+# The engine needs the Visual C++ runtime. Many PCs have it already.
+$runtime = 'msvcp140.dll', 'msvcp140_codecvt_ids.dll', 'vcomp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll'
+if ($runtime | Where-Object { -not (Test-Path (Join-Path $System $_)) }) {
+    Write-Host 'The Microsoft Visual C++ runtime is missing. Install it from Microsoft, then run this again:'
+    Write-Host 'https://aka.ms/vs/17/release/vc_redist.x64.exe'
+    exit 1
+}
 $hf = 'https://huggingface.co'
 $files = @(
     @{ Path = 'models/flux-2-klein-base-4b-Q4_K_M.gguf'; Hash = '5e3893a005ec1b0515ba6c23f6a93bec37ddf7fd2dfcf101fef4e19bc53c3a1c'

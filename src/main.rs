@@ -228,6 +228,6 @@ mod tests {
     fn bad_photos_are_refused() {
         assert_eq!(status(&ask("POST /api/generate", None, "", &vec![0; MAX_BODY as usize + 1])), "413");
         let answer = ask("POST /api/generate", None, "", b"not a photo");
-        assert!(status(&answer) == "400" && answer.contains("Run setup.ps1"), "{answer}");
+        assert!(status(&answer) == "400" && answer.contains("Run setup.cmd"), "{answer}");
     }
 }
