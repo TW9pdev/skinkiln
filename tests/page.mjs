@@ -117,7 +117,12 @@ try {
     await make(); assert.equal(await saved(), 'dog-skin-1.png');
   });
   await test('the preview stops turning after a gesture and obeys the arrow keys', async () => {
-    const y0 = await js('yaw'); await wait(300); assert.notEqual(await js('yaw'), y0);
+    // The machine may have animations turned off, so both settings are forced.
+    const motion = value => send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value }] });
+    await motion('reduce'); await wait(100);
+    const still = await js('yaw'); await wait(300); assert.equal(await js('yaw'), still, 'reduced motion');
+    await motion('no-preference');
+    await wait(300); assert.notEqual(await js('yaw'), still);
     const [x, y] = await js(`(r => [r.x + 100, r.y + 200])($('view').getBoundingClientRect())`);
     const mouse = (type, dx) => send('Input.dispatchMouseEvent', { type, x: x + dx, y, button: 'left', buttons: 1, clickCount: 1 });
     await mouse('mousePressed', 0); await mouse('mouseMoved', 50); await mouse('mouseReleased', 50);
